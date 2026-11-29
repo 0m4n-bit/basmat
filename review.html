@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7E3A64">
+<meta name="robots" content="noindex">
+<title>مراجعة وتوقيع – بصمة التميّز</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=1.6.1">
+<link rel="stylesheet" href="doc.css?v=1.6.1">
+<style>
+body{font-size:15px}
+.fhead{background:var(--pri-d);color:#fff;padding:22px 18px 20px;display:flex;flex-direction:column;gap:6px}
+.fhead .s{font-size:12px;color:#F0D6E1}
+.fwrap{max-width:760px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px}
+.docv{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 14px;overflow-x:auto;font-size:14px;line-height:1.6;color:#2E1D2A}
+.docv h2{font-size:16px}.docv h3{font-size:15px}
+.docv table{font-size:13px}
+.sigbox{position:relative;border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none}
+.sigbox canvas{display:block;width:100%;height:180px;border-radius:12px;cursor:crosshair}
+.sigbox .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8B7984;font-size:14px;pointer-events:none}
+.sigbox.has .ph{display:none}
+.note{background:var(--pri-s);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.7}
+</style>
+</head>
+<body>
+<script src="config.js?v=1.6.1"></script>
+<script src="api.js?v=1.6.1"></script>
+<script src="blocks.js?v=1.6.1"></script>
+<div id="root"><div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.getElementById('root');
+  var esc = window.BasmatBlocks.esc;
+  var T = (new URLSearchParams(location.search).get('t') || '').replace(/[^A-Za-z0-9]/g, '');
+  var R = null;
+  var ROLES = ['المشرف التربوي', 'مدير المدرسة', 'مساعد مدير المدرسة', 'أخرى'];
+  function head() {
+    return '<header class="fhead"><span class="s">' + esc((R && R.school) || 'منصة بصمة التميّز') + '</span><h1 style="font-size:20px">' + esc(R ? R.title : 'مراجعة استمارة') + '</h1>' +
+      (R && R.senior ? '<span class="s">مرسلة من المعلم الأول: ' + esc(R.senior) + '</span>' : '') + '</header>';
+  }
+  function msg(icon, title, text, extra) {
+    root.innerHTML = head() + '<div class="fwrap"><div class="card" style="align-items:center;text-align:center;padding:28px 20px"><div style="font-size:40px" aria-hidden="true">' + icon + '</div><h2 style="font-size:18px">' + esc(title) + '</h2><p class="muted">' + esc(text) + '</p></div>' + (extra || '') + '</div>';
+  }
+  function docHtml() { return '<section class="docv">' + window.BasmatBlocks.html(R.doc, { noHead: false }) + '</section>'; }
+  if (!T) { msg('⚠️', 'الرابط غير صحيح', 'تأكد/ي من نسخ الرابط كاملاً كما أُرسل إليك.'); return; }
+  window.basmatRpc('reviewGet', [T]).then(function (r) { R = r; render(); }, function (e) { msg('⚠️', 'تعذّر فتح الاستمارة', e.message); });
+
+  function render() {
+    if (R.status === 'signed') {
+      msg('✅', 'تم التوقيع على هذه الاستمارة', 'وقّعها ' + (R.name || '') + (R.signedAt ? ' بتاريخ ' + String(R.signedAt).slice(0, 10) : '') + '. شكراً لك.', docHtml());
+      return;
+    }
+    var role = R.role && ROLES.indexOf(R.role) >= 0 ? R.role : '';
+    root.innerHTML = head() + '<div class="fwrap">' +
+      '<div class="note">يرجى الاطلاع على الاستمارة أدناه، ثم كتابة ملاحظاتك والتوقيع في آخر الصفحة. يُضاف توقيعك تلقائياً إلى الاستمارة عند طباعتها.</div>' +
+      docHtml() +
+      '<section class="card"><h2>ملاحظات وتوقيع ' + esc(R.role || 'المراجِع') + '</h2>' +
+      '<label class="field">الاسم <span class="req" style="color:#B4501E">*</span><input id="r_name" class="in" autocomplete="name"></label>' +
+      '<label class="field">الصفة <span style="color:#B4501E">*</span><select id="r_role" class="in">' + ROLES.map(function (x) { return '<option' + (x === role ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
+      '<label class="field" id="r_other_w" style="display:none">اكتب/ي الصفة<input id="r_other" class="in"></label>' +
+      '<label class="field">الملاحظات<textarea id="r_notes" class="in" rows="5" placeholder="ملاحظاتك وتوصياتك على الزيارة…"></textarea></label>' +
+      '<div class="field"><span>التوقيع <span style="color:#B4501E">*</span></span><div class="sigbox" id="sigbox"><canvas id="sig" aria-label="مساحة التوقيع"></canvas><div class="ph">وقّع/ي هنا بإصبعك أو بالفأرة</div></div>' +
+      '<button type="button" class="btn sm" id="sigclr" style="align-self:flex-start;margin-top:6px">مسح التوقيع</button></div>' +
+      '<p id="r_err" role="alert" style="color:#B4501E;margin:0;font-weight:600"></p>' +
+      '<button type="button" class="btn pri block" id="r_send">اعتماد وإرسال</button></section></div>';
+    var sel = document.getElementById('r_role'), ow = document.getElementById('r_other_w');
+    function syncRole() { ow.style.display = sel.value === 'أخرى' ? '' : 'none'; }
+    sel.addEventListener('change', syncRole); syncRole();
+    pad(document.getElementById('sig'));
+    document.getElementById('r_send').addEventListener('click', send);
+  }
+
+  var SIG = { has: false };
+  function pad(cv) {
+    var box = document.getElementById('sigbox'), g, drawing = false, last = null, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function size() {
+      var w = cv.clientWidth, h = cv.clientHeight;
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      g = cv.getContext('2d'); g.scale(dpr, dpr); g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 2.6; g.strokeStyle = '#1F1430';
+      SIG.has = false; box.classList.remove('has');
+    }
+    size();
+    window.addEventListener('resize', function () { if (!SIG.has) size(); });
+    function pt(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    cv.addEventListener('pointerdown', function (e) { e.preventDefault(); drawing = true; last = pt(e); try { cv.setPointerCapture(e.pointerId); } catch (x) {} g.beginPath(); g.arc(last.x, last.y, 1.2, 0, 7); g.fillStyle = '#1F1430'; g.fill(); SIG.has = true; box.classList.add('has'); });
+    cv.addEventListener('pointermove', function (e) { if (!drawing) return; e.preventDefault(); var p = pt(e); g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(p.x, p.y); g.stroke(); last = p; });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { cv.addEventListener(t, function () { drawing = false; }); });
+    document.getElementById('sigclr').addEventListener('click', size);
+    SIG.cv = cv;
+  }
+  function sigData() {
+    var cv = SIG.cv, src = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    var x0 = cv.width, y0 = cv.height, x1 = -1, y1 = -1;
+    for (var y = 0; y < cv.height; y++) for (var x = 0; x < cv.width; x++) if (src[(y * cv.width + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return '';
+    var m = 6; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(cv.width - 1, x1 + m); y1 = Math.min(cv.height - 1, y1 + m);
+    var w = x1 - x0 + 1, h = y1 - y0 + 1, maxW = 420, maxH = 150, out = '';
+    for (var k = 0; k < 4; k++) {
+      var sc = Math.min(1, maxW / w, maxH / h), o = document.createElement('canvas');
+      o.width = Math.max(1, Math.round(w * sc)); o.height = Math.max(1, Math.round(h * sc));
+      o.getContext('2d').drawImage(cv, x0, y0, w, h, 0, 0, o.width, o.height);
+      out = o.toDataURL('image/png');
+      if (out.length <= 44000) return out;
+      maxW = Math.round(maxW * 0.75); maxH = Math.round(maxH * 0.75);
+    }
+    return out;
+  }
+  function send() {
+    var err = document.getElementById('r_err'), btn = document.getElementById('r_send');
+    var name = document.getElementById('r_name').value.trim();
+    var role = document.getElementById('r_role').value;
+    if (role === 'أخرى') role = document.getElementById('r_other').value.trim();
+    var notes = document.getElementById('r_notes').value;
+    err.textContent = '';
+    if (!name) { err.textContent = 'اكتب/ي الاسم'; return; }
+    if (!role) { err.textContent = 'اكتب/ي الصفة'; return; }
+    if (!SIG.has) { err.textContent = 'أضف/ي التوقيع في المساحة المخصصة'; return; }
+    var sig = sigData();
+    if (!sig) { err.textContent = 'أضف/ي التوقيع في المساحة المخصصة'; return; }
+    btn.disabled = true; btn.textContent = 'جارٍ الإرسال…';
+    window.basmatRpc('reviewSubmit', [T, { name: name, role: role, notes: notes, signature: sig }]).then(function () {
+      R.status = 'signed'; R.name = name; R.signedAt = new Date().toISOString();
+      R.doc.blocks.push({ type: 'review', role: role, name: name, notes: notes, signature: sig, date: R.signedAt.slice(0, 10) });
+      render(); window.scrollTo(0, 0);
+    }, function (e) { btn.disabled = false; btn.textContent = 'اعتماد وإرسال'; err.textContent = e.message; });
+  }
+})();
+</script>
+</body>
+</html>

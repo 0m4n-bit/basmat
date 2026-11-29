@@ -161,6 +161,24 @@
     });
     this.y += 70;
   };
+  Doc.prototype.review = function (b) {
+    var self = this, R = this.right(), W = this.width(), pad = 8, f = font(10.5), fb = font(10.5, 700);
+    this.ensure(150);
+    this.heading('ملاحظات وتوقيع ' + (b.role || 'المراجِع'), false);
+    this.kv([['الاسم', b.name || ''], ['الصفة', b.role || ''], ['التاريخ', b.date || '']]);
+    this.textBox('', b.notes || 'لا توجد ملاحظات');
+    var img = b._img, h = 70;
+    this.ensure(h + 26);
+    this.text('التوقيع:', R - pad, this.y + 16, fb);
+    var bw = Math.min(220, W / 2.4);
+    this.rect(R - 70 - bw, this.y, bw, h, '#FFFFFF', C.line);
+    if (img && img.width) {
+      var sc = Math.min((bw - 10) / img.width, (h - 10) / img.height), iw = img.width * sc, ih = img.height * sc;
+      var x = R - 70 - bw + (bw - iw) / 2, y = this.y + (h - ih) / 2;
+      this.g.drawImage(img, x, y, iw, ih);
+    }
+    this.y += h + 12;
+  };
   Doc.prototype.mark = function (cx, cy, on) {
     var g = this.g, s = 8.5;
     g.save(); g.lineWidth = 0.9; g.strokeStyle = on ? C.dark : C.line;
@@ -297,6 +315,7 @@
       else if (b.type === 'text') doc.textBox(b.title, b.text);
       else if (b.type === 'list') doc.list(b.title, b.items);
       else if (b.type === 'sign') doc.sign(b.names || []);
+      else if (b.type === 'review') doc.review(b);
     });
     footers(doc);
     return doc;
@@ -344,8 +363,13 @@
   }
 
   /** D = مستند الكتل. يُرجع وعداً بـ Blob لملف PDF */
+  function loadImages(D) {
+    return Promise.all((D.blocks || []).filter(function (b) { return b.type === 'review' && b.signature && !b._img; }).map(function (b) {
+      return new Promise(function (res) { var im = new Image(); im.onload = function () { b._img = im; res(); }; im.onerror = function () { res(); }; im.src = b.signature; });
+    }));
+  }
   function make(D) {
-    return loadFonts().then(function () {
+    return Promise.all([loadFonts(), loadImages(D)]).then(function () {
       var doc = layout(D);
       return doc.pages.reduce(function (p, cv) { return p.then(function (arr) { return toJpeg(cv).then(function (j) { arr.push(j); return arr; }); }); }, Promise.resolve([]))
         .then(function (jpegs) { return buildPdf(doc, jpegs); });

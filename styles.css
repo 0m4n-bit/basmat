@@ -144,3 +144,13 @@ textarea.in{padding:10px 12px;min-height:80px;resize:vertical;line-height:1.7}
 .split{display:grid;gap:16px}
 @media (min-width:980px){.split{grid-template-columns:1fr 1fr}}
 @media print{.nav,.topbar,.noprint{display:none!important}}
+
+/* v1.6: أزرار حالة التنفيذ (خطة المادة) */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}
+.seg button{min-height:42px;border:1px solid var(--field);border-radius:10px;background:#fff;font:600 13px var(--font);color:var(--muted);cursor:pointer;padding:0 6px}
+.seg button[aria-pressed="true"].seg-done{background:#E5F3EA;border-color:#7DBE95;color:#1D6B3A}
+.seg button[aria-pressed="true"].seg-progress{background:var(--amb-s);border-color:var(--amb-b);color:var(--amb)}
+.seg button[aria-pressed="true"].seg-not{background:var(--red-s);border-color:#E7B4A3;color:var(--red)}
+.plan-item{border-inline-start:4px solid var(--line)}
+.plan-item.st-done{border-inline-start-color:#7DBE95}.plan-item.st-progress{border-inline-start-color:#E8B25C}.plan-item.st-not{border-inline-start-color:#D98A6E}
+.tabs.scroll{scrollbar-width:none}.tabs.scroll::-webkit-scrollbar{display:none}

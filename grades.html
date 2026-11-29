@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7E3A64">
+<meta name="robots" content="noindex">
+<title>رفع سجل الدرجات – بصمة التميّز</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=1.6.1">
+<style>
+.fhead{background:var(--pri-d);color:#fff;padding:22px 18px 20px;display:flex;flex-direction:column;gap:6px}
+.fhead .s{font-size:12px;color:#F0D6E1}
+.fwrap{max-width:560px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px}
+.note{background:var(--pri-s);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.7}
+.res{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.res:last-child{border-bottom:0}
+</style>
+</head>
+<body>
+<script src="config.js?v=1.6.1"></script>
+<script src="api.js?v=1.6.1"></script>
+<script src="xlsx-lite.js?v=1.6.1"></script>
+<div id="root"><div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.getElementById('root');
+  var K = (new URLSearchParams(location.search).get('k') || '').replace(/[^A-Za-z0-9]/g, '');
+  var I = null, FILE = null, LAST = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem('basmat_g_' + k) || ''; localStorage.setItem('basmat_g_' + k, v); } catch (e) { return ''; } }
+  function head() {
+    return '<header class="fhead"><span class="s">' + esc((I && I.school) || 'منصة بصمة التميّز') + (I && I.field ? ' · ' + esc(I.field) : '') + '</span><h1 style="font-size:21px">رفع سجل الدرجات</h1>' +
+      (I ? '<span class="s">العام الدراسي ' + esc(I.year) + '</span>' : '') + '</header>';
+  }
+  function msg(icon, title, text, extra) {
+    root.innerHTML = head() + '<div class="fwrap"><div class="card" style="align-items:center;text-align:center;padding:28px 20px"><div style="font-size:40px" aria-hidden="true">' + icon + '</div><h2 style="font-size:18px">' + esc(title) + '</h2><p class="muted">' + esc(text) + '</p></div>' + (extra || '') + '</div>';
+  }
+  if (!K) { msg('⚠️', 'الرابط غير صحيح', 'تأكدي من نسخ الرابط كاملاً كما أُرسل إليك.'); return; }
+  window.basmatRpc('gradesInfo', [K]).then(function (r) { I = r; form(); }, function (e) { msg('⚠️', 'تعذّر فتح الصفحة', e.message); });
+
+  function form() {
+    var t = store('t'), p = store('p'), s = store('s');
+    root.innerHTML = head() + '<div class="fwrap">' +
+      '<div class="note">ارفعي ملف سجل الدرجات (Excel) كما هو بعد رصد الدرجات. يُحلَّل فوراً ويظهر للمعلمة الأولى. إذا رفعتِ الملف مرة ثانية بعد التعديل يُستبدل التحليل السابق تلقائياً.</div>' +
+      '<section class="card">' +
+      '<label class="field">اسمك<select id="g_t" class="in"><option value="">اختاري…</option>' + I.teachers.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === t ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+      '<div class="grid2"><label class="field">الفترة<select id="g_p" class="in"><option value="">اختاري…</option>' + I.periods.map(function (x) { return '<option' + (x === p ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="field">المادة<select id="g_s" class="in"><option value="">من الملف</option>' + ['رياضيات', 'علوم'].map(function (x) { return '<option' + (x === s ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label></div>' +
+      '<label class="dash" id="g_lab">' + (FILE ? 'تم اختيار: ' + esc(FILE.name) : 'اختاري ملف Excel') + '<input id="g_f" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>' +
+      '<p id="g_err" role="alert" style="color:#B4501E;margin:0;font-weight:600"></p>' +
+      '<button type="button" class="btn pri block" id="g_go">رفع وتحليل</button></section></div>';
+    document.getElementById('g_f').addEventListener('change', function (ev) {
+      var f = ev.target.files[0]; if (!f) return;
+      if (!/\.xlsx?$/i.test(f.name)) { document.getElementById('g_err').textContent = 'اختاري ملف Excel'; return; }
+      if (f.size > I.maxFileBytes) { document.getElementById('g_err').textContent = 'حجم الملف أكبر من 10 ميجابايت'; return; }
+      FILE = f; document.getElementById('g_lab').firstChild.textContent = 'تم اختيار: ' + f.name; document.getElementById('g_err').textContent = '';
+    });
+    document.getElementById('g_go').addEventListener('click', send);
+  }
+  function loadZip() {
+    if (window.JSZip) return Promise.resolve();
+    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'vendor/jszip.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  }
+  function dataUrl(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(new Error('تعذرت قراءة الملف')); }; r.readAsDataURL(f); }); }
+  function send() {
+    var err = document.getElementById('g_err'), btn = document.getElementById('g_go');
+    var t = document.getElementById('g_t').value, p = document.getElementById('g_p').value, s = document.getElementById('g_s').value;
+    err.textContent = '';
+    if (!t) { err.textContent = 'اختاري اسمك'; return; }
+    if (!p) { err.textContent = 'اختاري الفترة'; return; }
+    if (!FILE) { err.textContent = 'اختاري ملف سجل الدرجات'; return; }
+    store('t', t); store('p', p); store('s', s);
+    btn.disabled = true; btn.textContent = 'جارٍ الرفع والتحليل…';
+    var parsed = /\.xlsx$/i.test(FILE.name) && window.XlsxLite
+      ? loadZip().then(function () { return FILE.arrayBuffer(); }).then(function (b) { return window.XlsxLite.read(b); }).then(null, function () { return null; })
+      : Promise.resolve(null);
+    Promise.all([parsed, dataUrl(FILE)]).then(function (x) {
+      return window.basmatRpc('gradesSubmit', [K, { teacherId: t, period: p, subject: s, sheets: x[0] || [], file: { name: FILE.name, data: x[1] } }]);
+    }).then(function (r) { LAST = r; FILE = null; done(t, p); }, function (e) { btn.disabled = false; btn.textContent = 'رفع وتحليل'; err.textContent = e.message; });
+  }
+  function done(t, p) {
+    var name = (I.teachers.filter(function (x) { return x.id === t; })[0] || {}).name || '';
+    var list = '<section class="card"><h2>تم تحليل ' + LAST.classes.length + (LAST.classes.length === 1 ? ' صف' : ' صفوف') + '</h2>' +
+      LAST.classes.map(function (c) { return '<div class="res"><span><b>' + esc([c.subject, c.cls].filter(Boolean).join(' · ')) + '</b><br><span class="small muted">' + c.count + ' طالباً · ' + (c.replaced ? 'حُدِّث التحليل السابق' : 'تحليل جديد') + '</span></span><span class="num" style="font-weight:700">' + esc(c.avg) + '</span></div>'; }).join('') +
+      (LAST.skipped.length ? '<p class="small muted" style="margin:6px 0 0">أوراق تُجوهلت: ' + esc(LAST.skipped.length) + '</p>' : '') +
+      '<button type="button" class="btn block" id="g_again" style="margin-top:10px">رفع ملف آخر</button></section>';
+    msg('✅', 'تم الرفع بنجاح', 'شكراً ' + name + ' – الفترة ' + p + '. يظهر التحليل الآن للمعلمة الأولى.', list);
+    document.getElementById('g_again').addEventListener('click', form);
+  }
+})();
+</script>
+</body>
+</html>
