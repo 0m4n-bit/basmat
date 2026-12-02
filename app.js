@@ -52,6 +52,7 @@ var I = {
   upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>', print: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', wa: '<path d="M4 20l1.3-3.8A8 8 0 1 1 8 19z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/>',
   award: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -231,7 +232,7 @@ function loginView() {
 
 function load() {
   S.loadErr = null;
-  return run(call('bootstrap')).then(function (d) { ['plan', 'cv', 'reviews', 'gradeLinks'].forEach(function (k) { d[k] = d[k] || []; }); S.d = d; render(); }, function (e) {
+  return run(call('bootstrap')).then(function (d) { ['plan', 'cv', 'reviews', 'gradeLinks', 'comps'].forEach(function (k) { d[k] = d[k] || []; }); S.d = d; render(); }, function (e) {
     if (S.token && !S.d) { S.loadErr = (e && e.message) || 'تعذّر الاتصال بالخادم'; render(); }
     throw e;
   });
@@ -521,7 +522,7 @@ V.response = function (p) {
 
 /* ---------- المزيد ---------- */
 V.more = function () {
-  var items = [['forms', 'النماذج والروابط', 'link'], ['visits', 'الزيارات الصفية', 'eye'], ['grades', 'تحليل النتائج', 'chart'], ['register', 'سجل المعلم الأول', 'book'], ['plan', 'خطة المادة', 'target'], ['cv', 'المشاركات والمساهمات', 'award'], ['meetings', 'الاجتماعات', 'meet'], ['followups', 'المتابعة الشهرية', 'check'], ['profdev', 'الإنماء المهني', 'cap'], ['settings', 'الإعدادات', 'gear']];
+  var items = [['forms', 'النماذج والروابط', 'link'], ['visits', 'الزيارات الصفية', 'eye'], ['grades', 'تحليل النتائج', 'chart'], ['register', 'سجل المعلم الأول', 'book'], ['plan', 'خطة المادة', 'target'], ['cv', 'المشاركات والمساهمات', 'award'], ['comps', 'المسابقات', 'trophy'], ['meetings', 'الاجتماعات', 'meet'], ['followups', 'المتابعة الشهرية', 'check'], ['profdev', 'الإنماء المهني', 'cap'], ['settings', 'الإعدادات', 'gear']];
   var b = '<section class="card flush">' + items.map(function (x) { return '<button type="button" class="row" data-act="go" data-v="' + x[0] + '"><span class="avatar" style="background:var(--pri-s);border-radius:12px">' + ic(x[2], 20, 'var(--pri)') + '</span><span class="grow"><span class="ttl">' + x[1] + '</span></span>' + ic('chev', 18) + '</button>'; }).join('') + '</section>';
   b += '<p class="xs muted" style="text-align:center">بصمة التميّز ' + esc(C().APP_VERSION) + ' · WEBORA</p>';
   return shell('المزيد', S.d.settings.currentYear, b);
@@ -720,6 +721,114 @@ function cvForm(x) {
     '<div class="btns"><button class="btn pri sm" type="button" data-act="saveCv" data-id="' + id + '" data-kind="part">حفظ</button><button class="btn sm" type="button" data-act="cvEdit" data-id="">إلغاء</button>' + (id ? '<button class="btn sm danger" type="button" data-act="delCv" data-id="' + id + '">حذف</button>' : '') + '</div></div>';
 }
 
+/* ---------- v1.6.2: المسابقات ---------- */
+function compLevel(k) { return (C().COMP_LEVELS || []).filter(function (x) { return x.key === k; })[0] || { name: '', rank: 0 }; }
+function compsSorted(list) {
+  return list.slice().sort(function (a, b) { var r = compLevel(b.level).rank - compLevel(a.level).rank; return r || (String(b.year) + String(b.date) < String(a.year) + String(a.date) ? -1 : 1); });
+}
+function compOfficial(c) { var ev = (c.details || {}).evidence || []; return ev.some(function (x) { return (C().COMP_OFFICIAL || []).indexOf(x) >= 0; }); }
+var LVL_COLORS = { intl: ['#5B2C83', '#EFE6F7'], nat: ['#7E3A64', '#F6E6EE'], gov: ['#1F6F8B', '#E3F1F6'], school: ['#5E6B2E', '#EEF2E1'] };
+function lvlChip(k) { var c = LVL_COLORS[k] || ['#555', '#eee']; return '<span class="chip" style="color:' + c[0] + ';background:' + c[1] + '">' + esc(compLevel(k).name) + '</span>'; }
+V.comps = function () {
+  S.temp.comp = null;
+  var all = S.d.comps || [], f = S.temp.compLv || '', yr = S.temp.compYr || 'cur', y = S.d.settings.currentYear;
+  var inYr = all.filter(function (c) { return yr === 'all' || String(c.year) === String(y); });
+  var list = compsSorted(inYr.filter(function (c) { return !f || c.level === f; }));
+  var b = '<section class="hero"><span class="lbl">' + (yr === 'all' ? 'كل الأعوام' : 'العام الدراسي ' + esc(y)) + '</span><span class="big">' + inYr.length + '</span><p>مسابقة موثّقة</p>' +
+    '<div class="btns"><button class="btn" style="background:#fff;color:var(--pri-d);border-color:#fff" type="button" data-act="go" data-v="comp" data-id="new">' + ic('plus', 18) + 'توثيق مسابقة</button>' +
+    '<a class="btn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.6)" target="_blank" rel="noopener" href="' + attr(printUrl('comps', yr === 'all' ? { all: '1' } : {})) + '">' + ic('print', 18) + 'ملخص للتوصيف المهني</a></div></section>';
+  b += '<section class="grid4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">' + (C().COMP_LEVELS || []).map(function (l) {
+    var n = inYr.filter(function (c) { return c.level === l.key; }).length, col = LVL_COLORS[l.key];
+    return '<button type="button" class="card" data-act="compLv" data-v="' + (f === l.key ? '' : l.key) + '" aria-pressed="' + (f === l.key) + '" style="padding:10px 6px;align-items:center;gap:2px;cursor:pointer;' + (f === l.key ? 'outline:2px solid ' + col[0] + ';' : '') + '"><span class="num" style="font-size:22px;font-weight:700;color:' + col[0] + '">' + n + '</span><span class="small" style="text-align:center;line-height:1.3">' + esc(l.name) + '</span></button>';
+  }).join('') + '</section>';
+  b += '<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="' + (yr !== 'all') + '" data-act="compYr" data-v="cur">هذا العام</button><button type="button" role="tab" aria-selected="' + (yr === 'all') + '" data-act="compYr" data-v="all">كل الأعوام</button></div>';
+  b += '<section class="card flush">' + list.map(function (c) {
+    var role = (c.roles || []).concat((c.details || {}).roleOther ? [c.details.roleOther] : []).join('، ');
+    var ach = [(c.achieve || []).join('، '), c.achieveText].filter(Boolean).join(' – ');
+    var nf = (c.files || []).length + ((c.details || {}).evidence || []).length;
+    return '<button type="button" class="row" data-act="go" data-v="comp" data-id="' + c.id + '" style="align-items:flex-start"><span class="avatar" style="border-radius:10px;background:' + (LVL_COLORS[c.level] || ['', '#eee'])[1] + '">' + ic('trophy', 18, (LVL_COLORS[c.level] || ['#555'])[0]) + '</span>' +
+      '<span class="grow"><span class="ttl">' + esc(c.name) + '</span><span class="chips" style="margin:3px 0">' + lvlChip(c.level) + (c.levelPlace ? '<span class="chip c-gray">' + esc(c.levelPlace) + '</span>' : '') + '<span class="chip c-gray">' + esc(c.year) + '</span>' + (compOfficial(c) ? '<span class="chip c-ok">أدلة رسمية</span>' : '') + '</span>' +
+      (role ? '<span class="small" style="display:block">دوري: ' + esc(role) + '</span>' : '') + (ach ? '<span class="small" style="display:block;color:var(--pri-d);font-weight:600">' + esc(ach) + '</span>' : '') +
+      '<span class="small muted">' + (c.students !== '' && c.students != null ? esc(c.students) + ' مشاركاً · ' : '') + nf + ' شاهداً</span></span>' + ic('chev', 18) + '</button>';
+  }).join('') + (list.length ? '' : '<p class="empty">' + (all.length ? 'لا توجد مسابقات بهذا التصنيف.' : 'لم تُوثَّق أي مسابقة بعد. اضغطي «توثيق مسابقة» للبدء.') + '</p>') + '</section>';
+  return shell('المسابقات', 'توثيق المسابقات والإنجازات', b);
+};
+function compBlank() { return { name: '', level: '', levelPlace: '', org: '', domain: '', date: '', year: S.d.settings.currentYear, roles: [], students: '', achieve: [], achieveText: '', details: { stages: [], impact: [], sustain: [], evidence: [], axes: [] }, files: [] }; }
+function compDraft(p) {
+  var key = p.id || 'new';
+  if (!S.temp.comp || S.temp.comp._key !== key) {
+    var src = p.id && p.id !== 'new' ? byId(S.d.comps, p.id) : null;
+    S.temp.comp = JSON.parse(JSON.stringify(src || compBlank()));
+    S.temp.comp.details = S.temp.comp.details || {};
+    S.temp.comp._key = key;
+  }
+  return S.temp.comp;
+}
+function cpIn(id, label, v, ph, num) { return '<label class="field">' + label + '<input id="cp_' + id + '" class="in" ' + (num ? numAttr('number') : '') + ' value="' + attr(v == null ? '' : v) + '"' + (ph ? ' placeholder="' + attr(ph) + '"' : '') + '></label>'; }
+function cpTa(id, label, v, ph, rows) { return '<label class="field">' + label + '<textarea id="cp_' + id + '" class="in" rows="' + (rows || 2) + '"' + (ph ? ' placeholder="' + attr(ph) + '"' : '') + '>' + esc(v || '') + '</textarea></label>'; }
+function cpPills(name, list, sel, label) {
+  return '<div class="field"><span>' + label + '</span><div class="pills">' + list.map(function (x) {
+    return '<label class="pill"><input type="checkbox" name="cp_' + name + '" value="' + attr(x) + '"' + ((sel || []).indexOf(x) >= 0 ? ' checked' : '') + '><span>' + esc(x) + '</span></label>';
+  }).join('') + '</div></div>';
+}
+function cpChecked(name) { return Array.prototype.map.call(document.querySelectorAll('input[name="cp_' + name + '"]:checked'), function (x) { return x.value; }); }
+function collectComp() {
+  var c = S.temp.comp; if (!c || !document.getElementById('cp_name')) return c;
+  var d = c.details = c.details || {};
+  ['name', 'levelPlace', 'org', 'date', 'year', 'students', 'achieveText'].forEach(function (k) { c[k] = val('cp_' + k); });
+  c.level = val('cp_level'); c.domain = val('cp_domain');
+  c.roles = cpChecked('roles'); c.achieve = cpChecked('achieve');
+  ['roleOther', 'tasks', 'target', 'skills', 'vision', 'values', 'teachers', 'partners', 'community', 'mechanism', 'impactText', 'sustainText', 'links', 'competition', 'satisfaction', 'longTerm', 'participationRate', 'recommendations', 'domainOther'].forEach(function (k) { if (document.getElementById('cp_' + k)) d[k] = val('cp_' + k); });
+  ['stages', 'impact', 'sustain', 'evidence', 'axes'].forEach(function (k) { d[k] = cpChecked(k); });
+  var det = document.querySelector('details[data-toggle-key=compMore]'); if (det) S.temp.compMore = det.open;
+  return c;
+}
+function suggestAxes(c) {
+  var d = c.details || {}, ax = [], L = C().COMP_LISTS.axes;
+  if ((c.roles || []).some(function (r) { return /مشرف|منسق|رئيس|مدرب/.test(r); })) ax.push(L[0]);
+  if (/ابتكاري|تقني/.test(c.domain || '') || (d.impact || []).some(function (x) { return /ابتكار/.test(x); })) ax.push(L[1]);
+  if ((c.achieve || []).some(function (x) { return x !== 'مشاركة'; })) ax.push(L[2]);
+  if ((d.impact || []).length || d.impactText) ax.push(L[3]);
+  return ax;
+}
+V.comp = function (p) {
+  var c = compDraft(p), d = c.details || {}, L = C().COMP_LISTS, isNew = !p.id || p.id === 'new';
+  if (!isNew && !byId(S.d.comps, p.id)) return shell('غير موجود', '', '');
+  var b = '<div class="note small" style="background:var(--pri-s);border-radius:12px;padding:10px 12px;line-height:1.7">املئي <b>النموذج المختصر</b> أولاً (يكفي للتوصيف المهني)، ثم أكملي <b>التوثيق التفصيلي</b> متى شئتِ. ركّزي على: المستوى الأعلى، دورك المباشر، النتيجة، الأثر، والأدلة الرسمية.</div>';
+  b += '<section class="card"><h2>النموذج المختصر</h2>' +
+    cpIn('name', 'اسم المسابقة <span style="color:var(--red)">*</span>', c.name, 'مثال: روبوتات المستقبل') +
+    '<div class="grid2"><label class="field">المستوى <span style="color:var(--red)">*</span><select id="cp_level" class="in"><option value="">اختاري…</option>' + (C().COMP_LEVELS || []).slice().reverse().map(function (l) { return '<option value="' + l.key + '"' + (c.level === l.key ? ' selected' : '') + '>' + esc(l.name) + '</option>'; }).join('') + '</select></label>' +
+    cpIn('levelPlace', 'تفصيل المستوى', c.levelPlace, 'مثال: محافظة جنوب الباطنة') + '</div>' +
+    '<div class="grid2">' + cpIn('year', 'العام الدراسي', c.year, '2026/2027') + cpIn('date', 'الفترة / تاريخ التنفيذ', c.date, 'مثال: نوفمبر 2026') + '</div>' +
+    '<div class="grid2">' + cpIn('org', 'الجهة المنظمة', c.org, 'مثال: المديرية العامة للتعليم') +
+    '<label class="field">المجال<select id="cp_domain" class="in" data-change="cpDomain"><option value="">اختاري…</option>' + L.domains.map(function (x) { return '<option' + (c.domain === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label></div>' +
+    (c.domain === 'أخرى' ? cpIn('domainOther', 'المجال (أخرى)', d.domainOther) : '') +
+    cpPills('roles', L.roles, c.roles, 'دوري في المسابقة') + cpIn('roleOther', 'دور آخر (اختياري)', d.roleOther, 'مثال: معدّ الأسئلة') +
+    cpIn('students', 'عدد الطلبة المشاركين', c.students, 'مثال: 6', true) +
+    cpPills('achieve', L.achieve, c.achieve, 'الإنجاز المحقق') + cpTa('achieveText', 'تفاصيل الإنجاز', c.achieveText, 'مثال: المركز الأول والتأهل للمرحلة النهائية') +
+    cpPills('impact', L.impact, d.impact, 'الأثر التربوي') + cpTa('impactText', 'الأثر على الطلبة والمدرسة', d.impactText, 'مثال: تنمية مهارات البرمجة والابتكار والعمل الجماعي') +
+    cpPills('evidence', L.evidence, d.evidence, 'الشواهد والأدلة') +
+    '<div class="field"><span>ملفات الشواهد (صور، شهادات، خطابات – PDF أو صور)</span>' + (c.files || []).map(function (f, i) {
+      return '<div class="row" style="cursor:default;padding:6px 0;min-height:40px">' + ic('file', 16) + '<a class="grow small" target="_blank" rel="noopener" href="' + attr(f.url) + '">' + esc(f.name) + '</a><button type="button" class="btn sm" data-act="cpDelFile" data-i="' + i + '" aria-label="إزالة">' + ic('trash', 14) + '</button></div>';
+    }).join('') + '<label class="dash" style="min-height:48px">' + ic('upload', 16) + 'إرفاق ملفات<input type="file" multiple accept="image/*,application/pdf" data-change="cpFiles"></label></div>' +
+    cpTa('links', 'روابط الأخبار والمنصات التعليمية', d.links, 'رابط في كل سطر', 2) + '</section>';
+  var open = S.temp.compMore ? ' open' : '';
+  b += '<details class="card"' + open + ' data-toggle-key="compMore"><summary style="font-weight:700;cursor:pointer;min-height:32px">التوثيق التفصيلي (اختياري)</summary>' +
+    '<h3 class="small" style="margin:12px 0 0;color:var(--pri-d)">البيانات والمهام</h3>' + cpIn('target', 'الفئة المستهدفة', d.target, 'مثال: طلبة الصف الرابع') + cpTa('tasks', 'المهام والمسؤوليات التي قمت بها', d.tasks, '', 3) +
+    '<h3 class="small" style="margin:12px 0 0;color:var(--pri-d)">الهدف التربوي والتعليمي</h3>' + cpTa('skills', 'المهارات التي تستهدفها المسابقة', d.skills) + cpTa('vision', 'علاقتها برؤية المدرسة أو توجهات الوزارة', d.vision) + cpTa('values', 'القيم والمهارات التي تنميها لدى الطلبة', d.values) +
+    '<h3 class="small" style="margin:12px 0 0;color:var(--pri-d)">المشاركون والفئات المستفيدة</h3>' + '<div class="grid2">' + cpIn('teachers', 'عدد المعلمين المستفيدين', d.teachers, '', true) + cpIn('participationRate', 'نسبة المشاركة', d.participationRate, 'مثال: 85٪') + '</div>' +
+    cpTa('partners', 'الجهات أو المؤسسات المشاركة', d.partners) + cpTa('community', 'الشراكات المجتمعية', d.community) +
+    '<h3 class="small" style="margin:12px 0 0;color:var(--pri-d)">مراحل التنفيذ</h3>' + cpPills('stages', L.stages, d.stages, 'المراحل المنفذة') + cpTa('mechanism', 'آلية التنفيذ', d.mechanism, '', 3) +
+    '<h3 class="small" style="margin:12px 0 0;color:var(--pri-d)">الاستدامة ونقل الخبرة</h3>' + cpPills('sustain', L.sustain, d.sustain, 'الإجراءات') + cpTa('sustainText', 'تفاصيل', d.sustainText) +
+    '<h3 class="small" style="margin:12px 0 0;color:var(--pri-d)">مؤشرات الجودة والتميز</h3>' + cpIn('competition', 'مستوى التنافس', d.competition, 'مثال: 24 فريقاً من 12 مدرسة') + cpIn('satisfaction', 'رضا المشاركين', d.satisfaction, 'مثال: 92٪ راضون (استبانة)') + cpTa('longTerm', 'الأثر طويل المدى', d.longTerm) +
+    cpTa('recommendations', 'التوصيات وفرص التحسين', d.recommendations, '', 3) + '</details>';
+  var ax = (d.axes && d.axes.length) || !isNew ? d.axes || [] : [];
+  b += '<section class="card"><h2>محاور الإفادة في التوصيف</h2><p class="small muted" style="margin:0">لتستفيدي من التوثيق في أكثر من معيار. إن تركتِها فارغة تُقترح تلقائياً عند الحفظ.</p>' + cpPills('axes', L.axes, ax, '') + '</section>';
+  b += '<div class="btns" style="position:sticky;bottom:calc(var(--navh, 64px) + 8px);z-index:2"><button class="btn pri" type="button" data-act="saveComp" style="flex:1">حفظ</button>' +
+    (isNew ? '' : '<a class="btn" target="_blank" rel="noopener" href="' + attr(printUrl('comp', { id: p.id })) + '" aria-label="طباعة">' + ic('print', 18) + '</a><button class="btn danger" type="button" data-act="delComp" data-id="' + p.id + '" aria-label="حذف">' + ic('trash', 18) + '</button>') + '</div>';
+  return shell(isNew ? 'توثيق مسابقة' : 'تعديل مسابقة', c.name || 'المسابقات', b);
+};
+
 V.visits = function () {
   var tab = S.tab.visits || 'summary';
   var b = '<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="' + (tab === 'summary') + '" data-act="tab" data-k="visits" data-v="summary">ملخص الزيارات</button><button type="button" role="tab" aria-selected="' + (tab === 'exchange') + '" data-act="tab" data-k="visits" data-v="exchange">تبادل الزيارات</button><button type="button" role="tab" aria-selected="' + (tab === 'sup') + '" data-act="tab" data-k="visits" data-v="sup">الإشرافية</button></div>';
@@ -866,7 +975,8 @@ V.register = function () {
     ['متابعة أعمال المعلمين', auto.followups + ' شهر', auto.followups, 'followups'],
     ['تحليل نتائج الاختبارات والتحصيل', auto.grades + ' تحليل', auto.grades, 'grades'],
     ['الاجتماعات', auto.meetings + ' محضر', auto.meetings, 'meetings'],
-    ['مناشط وفعاليات المادة', acts + ' منشط من الإنجازات الموثقة', acts, 'teachers']
+    ['مناشط وفعاليات المادة', acts + ' منشط من الإنجازات الموثقة', acts, 'teachers'],
+    ['المسابقات', (d.comps || []).filter(function (c) { return String(c.year) === String(s.currentYear); }).length + ' مسابقة هذا العام', (d.comps || []).filter(function (c) { return String(c.year) === String(s.currentYear); }).length, 'comps']
   ];
   var filled = rows.filter(function (r) { return r[2]; }).length;
   var b = '<section class="hero"><p>السجل يُملأ تلقائياً مما يُدخل في المنصة، ويُطبع بنفس ترتيب «سجل المعلم الأول».</p><div style="display:flex;align-items:center;gap:10px"><span class="big" style="font-size:32px">' + filled + '/' + rows.length + '</span><span class="lbl">قسماً فيه بيانات</span></div>' +
@@ -1203,6 +1313,32 @@ A.saveCv = function (el) {
   run(call('saveCv', { item: item }), 'تم الحفظ').then(function (r) { upsert(S.d.cv, r); S.d.cv.sort(function (a, b) { return Number(a.order || 0) - Number(b.order || 0); }); S.temp.cvEdit = null; S.temp.cvFiles = null; render(); });
 };
 A.delCv = function (el) { if (!confirm('حذف هذا البند؟')) return; run(call('deleteCv', { id: el.dataset.id }), 'تم الحذف').then(function () { drop(S.d.cv, el.dataset.id); S.temp.cvEdit = null; render(); }); };
+
+/* ---------- v1.6.2: المسابقات ---------- */
+A.compLv = function (el) { S.temp.compLv = el.dataset.v; render(); };
+A.compYr = function (el) { S.temp.compYr = el.dataset.v; render(); };
+CH.cpFiles = function (el) {
+  var fl = Array.prototype.slice.call(el.files || []); if (!fl.length) return;
+  collectComp();
+  run(Promise.all(fl.map(readFile)).then(function (xs) { return uploadAll(xs, ['المسابقات']); }), 'تم إرفاق ' + fl.length + ' ملف – لا تنسي الحفظ').then(function (fs) {
+    S.temp.comp.files = (S.temp.comp.files || []).concat(fs); render();
+  });
+};
+CH.cpDomain = function () { collectComp(); render(); };
+A.cpDelFile = function (el) { collectComp(); S.temp.comp.files.splice(Number(el.dataset.i), 1); render(); };
+A.saveComp = function () {
+  var c = collectComp();
+  if (!c.name) { toast('اكتبي اسم المسابقة', true); return; }
+  if (!c.level) { toast('اختاري مستوى المسابقة', true); return; }
+  var item = JSON.parse(JSON.stringify(c)); delete item._key;
+  if (!item.details.axes.length) item.details.axes = suggestAxes(item);
+  if (c._key !== 'new') item.id = c._key;
+  run(call('saveComp', { item: item }), 'تم حفظ المسابقة').then(function (r) { upsert(S.d.comps, r); S.temp.comp = null; S.temp.compMore = false; back(); });
+};
+A.delComp = function (el) {
+  if (!confirm('حذف هذه المسابقة؟ (الملفات المرفقة تبقى في Drive)')) return;
+  run(call('deleteComp', { id: el.dataset.id }), 'تم الحذف').then(function () { drop(S.d.comps, el.dataset.id); S.temp.comp = null; back(); });
+};
 
 /* ---------- v1.6: روابط التوقيع وملخص الزيارات ---------- */
 A.mkReview = function (el) {

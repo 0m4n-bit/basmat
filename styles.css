@@ -154,3 +154,14 @@ textarea.in{padding:10px 12px;min-height:80px;resize:vertical;line-height:1.7}
 .plan-item{border-inline-start:4px solid var(--line)}
 .plan-item.st-done{border-inline-start-color:#7DBE95}.plan-item.st-progress{border-inline-start-color:#E8B25C}.plan-item.st-not{border-inline-start-color:#D98A6E}
 .tabs.scroll{scrollbar-width:none}.tabs.scroll::-webkit-scrollbar{display:none}
+/* v1.6.2 – اختيار متعدد على شكل أقراص */
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pill{position:relative;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:99px;font-size:13px;font-weight:500;cursor:pointer;background:#fff;color:inherit;user-select:none}
+.pill input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.pill:has(input:checked){background:var(--pri-s);border-color:var(--pri);color:var(--pri-d);font-weight:700}
+.pill:has(input:checked)::before{content:"✓";margin-inline-end:6px;font-size:12px}
+.pill:has(input:focus-visible){outline:2px solid var(--pri);outline-offset:2px}
+details.card>summary{list-style:none}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:"▾";float:left;transition:transform .2s}
+details.card[open]>summary::after{transform:rotate(180deg)}
