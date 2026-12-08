@@ -51,6 +51,7 @@ var I = {
   file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
   upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>', print: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', wa: '<path d="M4 20l1.3-3.8A8 8 0 1 1 8 19z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/>',
   award: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>',
@@ -59,7 +60,7 @@ var I = {
   sync: '<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 3v5h5M19 21v-5h-5"/>',
   print2: '', logo: '<path d="M12 3c-4 0-7 3-7 7v2"/><path d="M19 12v-2c0-3.9-3.1-7-7-7"/><path d="M8.5 21c-1-2-1.5-4-1.5-7v-4a5 5 0 0 1 10 0v2"/><path d="M12 10v5c0 2 .5 4 1.5 6"/><path d="M16.5 15.5c0 1.8.3 3.5.9 5"/>'
 };
-function ic(name, size, color) { return '<svg width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" fill="none" stroke="' + (color || 'currentColor') + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[name] || '') + '</svg>'; }
+function ic(name, size, color) { return '<svg data-i="' + name + '" width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" fill="none" stroke="' + (color || 'currentColor') + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[name] || '') + '</svg>'; }
 
 /* ---------- اتصال بالخادم ---------- */
 function rpc(fnName, args) {
@@ -218,16 +219,54 @@ function render() {
     return;
   }
   if (!S.d) { appEl.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div><p class="xs muted" style="position:absolute;margin-top:90px">أول فتح في اليوم قد يأخذ حتى 20 ثانية…</p></div>'; return; }
+  if (!S.splashSeen && showSplash()) return;
   var fn = V[S.view] || V.home;
   try { appEl.innerHTML = fn(S.p); }
   catch (e) { console.error(e); appEl.innerHTML = shell('خطأ', '', '<div class="note warn">حدث خطأ في عرض الصفحة: ' + esc(e.message) + '</div>'); }
   var af = appEl.querySelector('[data-autofocus]'); if (af) af.focus();
 }
 
+/* v1.7.1: الرؤية والرسالة – شاشة ترحيب عند فتح المنصة (مرة لكل فتح) + بطاقة في «خريطتي» */
+function vmText() { var s = (S.d && S.d.settings) || {}; return { v: String(s.vision || '').trim(), m: String(s.mission || '').trim() }; }
+function showSplash() {
+  var t = vmText();
+  try { if (sessionStorage.getItem('basmat_splash')) S.splashSeen = true; } catch (e) {}
+  if (S.splashSeen || (!t.v && !t.m)) { S.splashSeen = true; return false; }
+  var s = S.d.settings || {};
+  appEl.innerHTML = '<div class="splash" role="dialog" aria-modal="true" aria-labelledby="sp_t"><div class="sp-in">' +
+    '<div class="sp-head"><span class="logo" style="width:56px;height:56px;border-radius:16px;background:rgba(255,255,255,.16)">' + ic('logo', 30, '#fff') + '</span>' +
+    '<div><h1 id="sp_t">بصمة التميّز</h1><p>' + esc(s.fieldName || '') + (s.schoolName ? ' · ' + esc(s.schoolName) : '') + '</p></div></div>' +
+    (t.v ? '<section class="sp-card"><h2>' + ic('target', 20, '#fff') + 'الرؤية</h2><p>' + esc(t.v) + '</p></section>' : '') +
+    (t.m ? '<section class="sp-card"><h2>' + ic('flag', 20, '#fff') + 'الرسالة</h2><p>' + esc(t.m) + '</p></section>' : '') +
+    '<button type="button" class="btn sp-go" data-act="enterApp">دخول المنصة ' + ic('back', 18) + '</button>' +
+    '<div class="sp-bar" aria-hidden="true"><span></span></div>' +
+    (s.seniorName ? '<p class="sp-sig">' + esc(s.seniorName) + ' · المعلم الأول</p>' : '') + '</div></div>';
+  clearTimeout(S.splashT);
+  S.splashT = setTimeout(function () { if (!S.splashSeen) A.enterApp(); }, 12000);
+  var go = appEl.querySelector('.sp-go'); if (go) go.focus();
+  return true;
+}
+function vmCard() {
+  var t = vmText(); if (!t.v && !t.m) return '';
+  var open = !!S.temp.vmOpen;
+  return '<section class="card vm"><button type="button" class="vm-h" data-act="vmToggle" aria-expanded="' + open + '"><span class="vm-ic">' + ic('target', 18, 'var(--pri-d)') + '</span><span class="grow"><b>الرؤية والرسالة</b>' +
+    (open ? '' : '<span class="vm-clip">' + esc(t.v || t.m) + '</span>') + '</span>' + ic('chev', 18) + '</button>' +
+    (open ? (t.v ? '<div class="vm-b"><h3>الرؤية</h3><p>' + esc(t.v) + '</p></div>' : '') + (t.m ? '<div class="vm-b"><h3>الرسالة</h3><p>' + esc(t.m) + '</p></div>' : '') : '') + '</section>';
+}
+
 function loginView() {
   return '<div class="login"><form class="box" data-form="login"><div style="display:flex;align-items:center;gap:12px"><span class="logo" style="width:52px;height:52px;border-radius:15px">' + ic('logo', 28, '#fff') + '</span><div><h1 style="font-size:22px">بصمة التميّز</h1><p class="muted small">منصة الأداء والأثر للمعلم الأول</p></div></div>' +
     '<div class="card"><label class="field">كلمة المرور<input id="pw" class="in" type="password" autocomplete="current-password" required></label><button class="btn pri block" type="submit">دخول</button></div>' +
-    '<p class="muted xs" style="text-align:center">«أوثّق ممارستي، أقيس أثرها، وأقود التغيير.»</p></form></div>';
+    '<p class="muted xs" style="text-align:center">«أوثّق ممارستي، أقيس أثرها، وأقود التغيير.»</p>' + langSwitch() + '</form></div>';
+}
+/* v1.7 (التجريبية فقط): زر تبديل اللغة – يظهر فقط إن كان config.js يفعّله */
+function langSwitch(card) {
+  var L = window.BasmatI18n; if (!L || !L.enabled) return '';
+  var en = L.lang() === 'en';
+  if (card) return '<section class="card"><h2>اللغة</h2><div class="seg" role="group" aria-label="Language" data-notr="1" style="display:flex;gap:8px">' +
+    '<button type="button" class="btn' + (!en ? ' pri' : '') + '" style="flex:1" data-act="setLang" data-v="ar" aria-pressed="' + !en + '">العربية</button>' +
+    '<button type="button" class="btn' + (en ? ' pri' : '') + '" style="flex:1" data-act="setLang" data-v="en" aria-pressed="' + en + '">English</button></div></section>';
+  return '<div style="display:flex;justify-content:center" data-notr="1"><button type="button" class="btn sm" data-act="setLang" data-v="' + (en ? 'ar' : 'en') + '" lang="' + (en ? 'ar' : 'en') + '">🌐 ' + (en ? 'العربية' : 'English') + '</button></div>';
 }
 
 function load() {
@@ -294,7 +333,7 @@ V.home = function () {
   var groups = [];
   items.forEach(function (it, i) { var g = groups[groups.length - 1]; if (!g || g.name !== it.criterion) { g = { name: it.criterion, items: [] }; groups.push(g); } g.items.push({ it: it, p: pcts[i] }); });
   var nb = newResponses().length;
-  var b = '<section class="hero"><span class="lbl">جاهزية ملفك للزيارة الإشرافية · 14 بنداً</span><div style="display:flex;align-items:flex-end;gap:10px"><span class="big">' + overall + '٪</span></div>' +
+  var b = vmCard() + '<section class="hero"><span class="lbl">جاهزية ملفك للزيارة الإشرافية · 14 بنداً</span><div style="display:flex;align-items:flex-end;gap:10px"><span class="big">' + overall + '٪</span></div>' +
     '<div class="hbar"><span style="width:' + overall + '%"></span></div><p>كل ما تُنجزينه في المنصة يُحسب دليلاً تلقائياً: الزيارات، الاجتماعات، تحليل النتائج، النماذج، الاستبيانات.</p>' +
     '<div class="btns"><button class="btn" type="button" data-act="newEntry" data-owner="senior" style="background:#fff;color:var(--pri-d);border-color:#fff">' + ic('plus', 18) + 'توثيق إنجاز</button><a class="btn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.45)" target="_blank" rel="noopener" href="' + attr(printUrl('senior')) + '">' + ic('print', 18) + 'تقرير ملفي</a></div></section>';
   b += '<section class="quick" aria-label="إجراءات سريعة">' +
@@ -1072,11 +1111,14 @@ V.settings = function () {
   var s = S.d.settings;
   var inp = function (k, label, type) { return '<label class="field">' + label + '<input class="in" data-sk="' + k + '" ' + numAttr(type) + ' value="' + attr(s[k] || '') + '"></label>'; };
   var cls = Array.isArray(s.classes) ? s.classes : [];
+  var ta = function (k, label) { return '<label class="field">' + label + '<textarea class="in" rows="4" data-sk="' + k + '">' + esc(s[k] || '') + '</textarea></label>'; };
   var b = '<section class="card"><h2>المدرسة</h2>' + inp('schoolName', 'اسم المدرسة') + inp('fieldName', 'المجال') + '</section>' +
+    '<section class="card"><h2>الرؤية والرسالة</h2><p class="small muted" style="margin:0">تظهر في شاشة الترحيب عند فتح المنصة، وفي أعلى «خريطتي». اتركيهما فارغين لإخفائهما.</p>' + ta('vision', 'الرؤية') + ta('mission', 'الرسالة') + '</section>' +
     '<section class="card"><h2>بيانات المعلم الأول</h2>' + inp('seniorName', 'الاسم') + '<div class="grid2">' + inp('seniorFileNo', 'رقم الملف') + inp('seniorPhone', 'رقم الهاتف', 'tel') + '</div>' + inp('seniorQualification', 'المؤهل العلمي') + '<div class="grid2">' + inp('seniorQualDate', 'تاريخه') + inp('seniorQualPlace', 'مكان الحصول عليه') + '</div><div class="grid2">' + inp('seniorHireDate', 'تاريخ التعيين كمعلم') + inp('seniorSeniorDate', 'تاريخ التعيين كمعلم أول') + '</div>' + inp('seniorEmail', 'البريد الإلكتروني', 'email') + '</section>' +
     '<section class="card"><h2>التشكيلات الصفية</h2><div class="tablewrap"><table class="table"><thead><tr><th>الصف</th><th>عدد الشعب</th><th>عدد الطلبة</th></tr></thead><tbody>' + cls.map(function (c, i) { return '<tr><td>' + esc(c.grade) + '</td><td><input class="in" style="min-height:38px" type="text" inputmode="decimal" autocomplete="off" data-num="1" aria-label="عدد الشعب" data-ci="' + i + '" data-cf="sections" value="' + attr(c.sections || '') + '"></td><td><input class="in" style="min-height:38px" type="text" inputmode="decimal" autocomplete="off" data-num="1" aria-label="عدد الطلبة" data-ci="' + i + '" data-cf="students" value="' + attr(c.students || '') + '"></td></tr>'; }).join('') + '</tbody></table></div><div class="grid2">' + inp('staffRequired', 'عدد معلمات المادة – المقرر', 'number') + inp('staffExisting', 'الموجود', 'number') + '</div></section>' +
     '<button class="btn pri block" type="button" data-act="saveSettings">حفظ الإعدادات</button>';
   b += '<section class="card"><div class="card-h"><h2>المعلمات</h2><button type="button" class="btn sm" data-act="go" data-v="teacherEdit">' + ic('plus', 16) + 'إضافة</button></div>' + S.d.teachers.map(function (t) { return '<button type="button" class="row" style="padding:10px 0" data-act="go" data-v="teacherEdit" data-id="' + t.id + '"><span class="grow"><span class="ttl">' + esc(t.name) + '</span></span>' + (t.active === false ? '<span class="chip c-gray">غير نشطة</span>' : '') + ic('chev', 16) + '</button>'; }).join('') + '</section>';
+  b += langSwitch(true);
   b += '<section class="card"><h2>كلمة المرور</h2><label class="field">الحالية<input id="pw_old" class="in" type="password" autocomplete="current-password"></label><label class="field">الجديدة (6 أحرف على الأقل)<input id="pw_new" class="in" type="password" autocomplete="new-password"></label><button class="btn" type="button" data-act="changePw">تغيير كلمة المرور</button></section>';
   b += '<section class="card"><h2>العام الدراسي</h2><p class="small muted">العام الحالي: <b>' + esc(s.currentYear) + '</b>. عند بدء عام جديد تبقى بيانات الأعوام السابقة محفوظة، وتبقى المعلمات والقوالب.</p><label class="field">العام الجديد<input id="ny" class="in" placeholder="2027/2028" dir="ltr"></label><label class="check" style="border:0"><input type="checkbox" id="ny_backup" checked><span>نسخة احتياطية قبل التغيير</span></label><button class="btn warn" type="button" data-act="newYear">بدء العام الجديد</button>' +
     (S.d.years.length > 1 ? '<p class="small muted">الأعوام المتاحة: ' + S.d.years.map(esc).join('، ') + '. للتنقل بينها اكتبي العام وابدئيه.</p>' : '') + '</section>';
@@ -1355,6 +1397,9 @@ A.gradesKey = function (el) {
   if (!on && !confirm('إيقاف الرابط؟ لن تستطيع المعلمات الرفع منه، وعند إنشاء رابط جديد يجب إرساله مرة أخرى.')) return;
   run(call('gradesKey', { on: on }), on ? 'تم إنشاء الرابط – انسخيه أو أرسليه بواتساب' : 'تم إيقاف الرابط').then(function (r) { S.d.settings.gradesUploadKey = r.key; render(); });
 };
+A.enterApp = function () { S.splashSeen = true; clearTimeout(S.splashT); try { sessionStorage.setItem('basmat_splash', '1'); } catch (e) {} render(); window.scrollTo(0, 0); };
+A.vmToggle = function () { S.temp.vmOpen = !S.temp.vmOpen; render(); };
+A.setLang = function (el) { if (window.BasmatI18n) window.BasmatI18n.set(el.dataset.v); };
 A.gLinksOpen = function () { S.temp.gLinksOpen = !S.temp.gLinksOpen; render(); };
 A.gLinkForm = function () { S.temp.gLinkForm = !S.temp.gLinkForm; render(); };
 A.linkGrades = function () {

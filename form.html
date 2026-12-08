@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=1.6.2">
+<link rel="stylesheet" href="styles.css?v=1.7.1">
 <style>
 .fhead{background:var(--pri-d);color:#fff;padding:22px 18px 20px;display:flex;flex-direction:column;gap:6px}
 .fhead .s{font-size:12px;color:#F0D6E1}
@@ -31,8 +31,8 @@
 </style>
 </head>
 <body>
-<script src="config.js?v=1.6.2"></script>
-<script src="api.js?v=1.6.2"></script>
+<script src="config.js?v=1.7.1"></script>
+<script src="api.js?v=1.7.1"></script>
 <div id="root"><div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div></div>
 <script>
 var FORM_ID = (new URLSearchParams(location.search).get('id') || '').replace(/[^A-Za-z0-9]/g, '');
@@ -54,9 +54,21 @@ var FORM_ID = (new URLSearchParams(location.search).get('id') || '').replace(/[^
   function head() {
     return '<header class="fhead"><span class="s">' + esc((F && F.school) || '') + (F && F.field ? ' · ' + esc(F.field) : '') + '</span><h1 style="font-size:21px">' + esc(F ? F.title : 'نموذج') + '</h1>' + (F && F.year ? '<span class="s">العام الدراسي ' + esc(F.year) + (F.deadline ? ' · آخر موعد ' + esc(F.deadline) : '') + '</span>' : '') + '</header>';
   }
-  function msg(icon, title, text) {
-    root.innerHTML = head() + '<div class="fwrap"><div class="card" style="align-items:center;text-align:center;padding:28px 20px"><div style="font-size:40px" aria-hidden="true">' + icon + '</div><h2 style="font-size:18px">' + esc(title) + '</h2><p class="muted">' + esc(text) + '</p></div></div>';
+  function msg(icon, title, text, retry) {
+    root.innerHTML = head() + '<div class="fwrap"><div class="card" style="align-items:center;text-align:center;padding:28px 20px"><div style="font-size:40px" aria-hidden="true">' + icon + '</div><h2 style="font-size:18px">' + esc(title) + '</h2><p class="muted">' + esc(text) + '</p>' +
+      (retry ? '<button type="button" class="btn pri" id="retry" style="margin-top:8px">إعادة المحاولة</button>' : '') + '</div></div>';
+    if (retry) document.getElementById('retry').addEventListener('click', retry);
   }
+  /* حفظ مسودة الإجابات النصية على الجهاز حتى لا تضيع إن انقطع الإنترنت قبل الإرسال */
+  var DKEY = 'basmat_draft_' + FORM_ID;
+  function saveDraft() { try { if (!F) return; var c = collect(); localStorage.setItem(DKEY, JSON.stringify(c.values)); } catch (e) {} }
+  function loadDraft() { try { return JSON.parse(localStorage.getItem(DKEY) || 'null'); } catch (e) { return null; } }
+  function clearDraft() { try { localStorage.removeItem(DKEY); } catch (e) {} }
+  var draftT = null;
+  document.addEventListener('input', function () { clearTimeout(draftT); draftT = setTimeout(saveDraft, 600); });
+  document.addEventListener('change', function () { clearTimeout(draftT); draftT = setTimeout(saveDraft, 300); });
+  function newCid() { var a = ''; for (var i = 0; i < 24; i++) a += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(Math.floor(Math.random() * 36)); return a; }
+  var CID = newCid();
   function field(f) {
     var req = f.required ? ' <span class="req" aria-hidden="true">*</span>' : '';
     var id = 'q_' + f.id;
@@ -196,19 +208,40 @@ var FORM_ID = (new URLSearchParams(location.search).get('id') || '').replace(/[^
     if (F.fields.some(function (f) { return f.id === 'visitor'; }) && c.values.visitor && c.values.visitor === c.values.visited) { errBox.innerHTML = '<div class="note warn">المعلمة الزائرة والمزارة لا يمكن أن تكونا نفس المعلمة.</div>'; return; }
     var btn = ev.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'جارٍ الإرسال…';
     var payloadFiles = {}; Object.keys(files).forEach(function (k) { payloadFiles[k] = files[k].map(function (f) { return { name: f.name, mime: f.mime, data: f.data }; }); });
-    rpc('publicSubmit', [FORM_ID, { values: c.values, files: payloadFiles }]).then(function () {
+    window.basmatOnRetry = function () { btn.textContent = 'الإنترنت ضعيف – جارٍ إعادة المحاولة…'; };
+    rpc('publicSubmit', [FORM_ID, { values: c.values, files: payloadFiles, cid: CID }]).then(function () {
+      clearDraft(); CID = newCid();
       msg('✅', 'تم الإرسال بنجاح', F.audience === 'parents' ? 'شكراً لمشاركتكم.' : 'وصل ردّكِ إلى المعلمة الأولى. شكراً لكِ.');
       window.scrollTo(0, 0);
     }, function (e) { btn.disabled = false; btn.textContent = 'إرسال'; errBox.innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
   });
   if (!FORM_ID) { msg('⚠️', 'الرابط غير مكتمل', 'تأكدي من نسخ الرابط كاملاً.'); return; }
   if (!FORM_ID) { msg('⚠️', 'الرابط غير مكتمل', 'تأكدي من نسخ رابط النموذج كاملاً.'); return; }
-  rpc('publicForm', [FORM_ID]).then(function (f) {
-    F = f;
-    if (!f.open) { msg('⏸', 'النموذج غير متاح', f.reason || 'هذا النموذج مغلق.'); return; }
-    document.title = f.title;
-    renderForm();
-  }, function (e) { msg('⚠️', 'تعذّر فتح النموذج', e.message); });
+  function start() {
+    root.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div><p class="muted small" id="slow" style="margin-top:12px"></p></div>';
+    var slowT = setTimeout(function () { var x = document.getElementById('slow'); if (x) x.textContent = 'التحميل أبطأ من المعتاد – قد يكون الإنترنت ضعيفاً…'; }, 6000);
+    window.basmatOnRetry = function () { var x = document.getElementById('slow'); if (x) x.textContent = 'الإنترنت ضعيف – جارٍ إعادة المحاولة…'; };
+    rpc('publicForm', [FORM_ID]).then(function (f) {
+      clearTimeout(slowT);
+      F = f;
+      if (!f.open) { msg('⏸', 'النموذج غير متاح', f.reason || 'هذا النموذج مغلق.'); return; }
+      document.title = f.title;
+      renderForm();
+      restoreDraft();
+    }, function (e) { clearTimeout(slowT); msg('⚠️', 'تعذّر فتح النموذج', e.message, e.network ? start : null); });
+  }
+  function restoreDraft() {
+    var d = loadDraft(); if (!d) return;
+    var n = 0;
+    (F.fields || []).forEach(function (f) {
+      var v = d[f.id]; if (v == null || v === '') return;
+      var id = 'q_' + f.id;
+      if (f.type === 'radio') { var r = document.querySelector('input[name="' + id + '"][value="' + String(v).replace(/"/g, '\\"') + '"]'); if (r) { r.checked = true; n++; } }
+      else if (typeof v === 'string') { var el = document.getElementById(id); if (el && !el.value) { el.value = v; n++; } }
+    });
+    if (n) { var eb = document.getElementById('ferr'); if (eb) eb.innerHTML = '<div class="note">استُرجعت إجاباتك السابقة المحفوظة على هذا الجهاز. راجعيها ثم اضغطي «إرسال».</div>'; }
+  }
+  start();
 })();
 </script>
 </body>
