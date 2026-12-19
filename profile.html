@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7E3A64">
+<meta name="robots" content="noindex">
+<title>بياناتي – بصمة التميّز</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=1.7.3">
+<style>
+.fhead{background:var(--pri-d);color:#fff;padding:22px 18px 20px;display:flex;flex-direction:column;gap:6px}
+.fhead .s{font-size:12px;color:#F0D6E1}
+.fwrap{max-width:620px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px}
+.note{background:var(--pri-s);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.7}
+.ok{background:#E6F4EA;color:#1E6B34;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
+.nm{font-size:18px;font-weight:700;margin:0}
+</style>
+</head>
+<body>
+<script src="config.js?v=1.7.3"></script>
+<script src="api.js?v=1.7.3"></script>
+<div id="root"><div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.getElementById('root');
+  var K = (new URLSearchParams(location.search).get('k') || '').replace(/[^A-Za-z0-9]/g, '');
+  var I = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function head() {
+    return '<header class="fhead"><span class="s">' + esc((I && I.school) || 'منصة بصمة التميّز') + (I && I.field ? ' · ' + esc(I.field) : '') + '</span><h1 style="font-size:21px">بياناتي</h1>' +
+      (I && I.senior ? '<span class="s">بطلب من المعلمة الأولى: ' + esc(I.senior) + '</span>' : '') + '</header>';
+  }
+  function msg(icon, title, text, retry) {
+    root.innerHTML = head() + '<div class="fwrap"><div class="card" style="align-items:center;text-align:center;padding:28px 20px"><div style="font-size:40px" aria-hidden="true">' + icon + '</div><h2 style="font-size:18px">' + esc(title) + '</h2><p class="muted">' + esc(text) + '</p>' +
+      (retry ? '<button type="button" class="btn pri" id="retry">إعادة المحاولة</button>' : '') + '</div></div>';
+    if (retry) document.getElementById('retry').addEventListener('click', retry);
+  }
+  var F = [
+    ['subject', 'المادة التي تدرّسينها', 'text', 'مثال: رياضيات / علوم'],
+    ['grades', 'الصفوف التي تدرّسينها', 'text', 'مثال: أول/3، أول/4'],
+    ['periods', 'عدد الحصص الأسبوعية', 'num', 'مثال: 18'],
+    ['fileNo', 'رقم الملف', 'num', ''],
+    ['hireDate', 'تاريخ التعيين', 'text', 'مثال: 2012/9/1'],
+    ['qualification', 'المؤهل الدراسي', 'text', 'مثال: بكالوريوس تربية – رياضيات'],
+    ['qualDate', 'تاريخ الحصول عليه', 'text', 'مثال: 2011'],
+    ['qualPlace', 'مكان الحصول عليه', 'text', 'مثال: جامعة السلطان قابوس'],
+    ['residence', 'محل الإقامة', 'text', ''],
+    ['phone', 'رقم الهاتف', 'tel', 'مثال: 9xxxxxxx']
+  ];
+  function inp(f, v) {
+    var t = f[2] === 'num' ? 'type="text" inputmode="numeric"' : f[2] === 'tel' ? 'type="tel" inputmode="tel" dir="ltr" style="text-align:right"' : 'type="text"';
+    return '<label class="field">' + esc(f[1]) + '<input id="p_' + f[0] + '" class="in" ' + t + ' value="' + esc(v || '') + '"' + (f[3] ? ' placeholder="' + esc(f[3]) + '"' : '') + '></label>';
+  }
+  function start() {
+    if (!K) { msg('⚠️', 'الرابط غير صحيح', 'تأكدي من نسخ الرابط كاملاً كما أُرسل إليك.'); return; }
+    root.innerHTML = '<div class="login"><div class="spinner" role="status" aria-label="جارٍ التحميل"></div></div>';
+    window.basmatRpc('profileGet', [K]).then(function (r) { I = r; form(); }, function (e) { msg('⚠️', 'تعذّر فتح الصفحة', e.message, e.network ? start : null); });
+  }
+  function form(saved) {
+    var t = I.teacher, pairs = [];
+    for (var i = 0; i < F.length; i += 2) pairs.push('<div class="grid2">' + inp(F[i], t[F[i][0]]) + (F[i + 1] ? inp(F[i + 1], t[F[i + 1][0]]) : '') + '</div>');
+    root.innerHTML = head() + '<div class="fwrap">' +
+      (saved ? '<div class="ok" role="status">✓ تم حفظ بياناتك. يمكنك العودة لهذا الرابط وتعديلها في أي وقت.</div>' :
+        '<div class="note">هذا الرابط خاص بك. عبّئي بياناتك ثم اضغطي «حفظ». يمكنك فتحه لاحقاً وتعديلها في أي وقت، وتظهر مباشرة في سجل المعلم الأول.</div>') +
+      '<section class="card"><p class="nm">' + esc(t.name) + '</p><p class="small muted" style="margin:0">لتصحيح الاسم تواصلي مع المعلمة الأولى.' + (I.updatedAt ? ' · آخر تحديث منك: ' + esc(String(I.updatedAt).slice(0, 10)) : '') + '</p>' +
+      pairs.join('') + '<p id="p_err" role="alert" style="color:#B4501E;margin:0;font-weight:600"></p>' +
+      '<button type="button" class="btn pri block" id="p_save" style="min-height:52px">حفظ</button></section></div>';
+    document.getElementById('p_save').addEventListener('click', save);
+    if (saved) window.scrollTo(0, 0);
+  }
+  function save() {
+    var btn = document.getElementById('p_save'), err = document.getElementById('p_err'), v = {};
+    F.forEach(function (f) { v[f[0]] = document.getElementById('p_' + f[0]).value.trim(); });
+    err.textContent = ''; btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+    window.basmatRpc('profileSave', [K, v]).then(function (r) {
+      F.forEach(function (f) { I.teacher[f[0]] = v[f[0]]; }); I.updatedAt = r.updatedAt; form(true);
+    }, function (e) { btn.disabled = false; btn.textContent = 'حفظ'; err.textContent = e.message; });
+  }
+  document.addEventListener('input', function (ev) { var el = ev.target; if (el.inputMode === 'numeric' || el.type === 'tel') { var v = el.value.replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); }); if (v !== el.value) el.value = v; } });
+  start();
+})();
+</script>
+</body>
+</html>
